@@ -1655,6 +1655,58 @@ test_snapshot_waits_for_onedrive_readiness_before_unpin() {
   cleanup_home "$tmp_home"
 }
 
+test_snapshot_falls_back_to_fileprovider_eviction_on_onedrive_bootstrap_error() {
+  local tmp_home src_file archive_path old_archive_path log_path cli_path evict_cmd evict_log cloud_root snap_dir
+
+  tmp_home="$(new_home)"
+  src_file="$tmp_home/.codex/sessions/day/rollout-bootstrap.jsonl"
+  archive_path="$(resolved_snapshot_archive_path "$tmp_home")"
+  snap_dir="$(dirname "$archive_path")"
+  old_archive_path="$snap_dir/codex-rollouts-2026-10-01.tar.zst"
+  log_path="$tmp_home/Library/Logs/codex_snapshot_daily.log"
+  cli_path="$tmp_home/fake-bin/OneDrive"
+  evict_cmd="$tmp_home/fake-bin/fake-evict"
+  evict_log="$tmp_home/evict.log"
+  cloud_root="$tmp_home/Library/CloudStorage/OneDrive"
+
+  mkdir -p "$(dirname "$src_file")" "$snap_dir" "$(dirname "$cli_path")"
+  ln -s "$cloud_root" "$tmp_home/OneDrive"
+  ln -s "$snap_dir" "$tmp_home/snap-link"
+  printf '{"step":1}\n' > "$src_file"
+  printf 'older hydrated snapshot\n' > "$old_archive_path"
+
+  cat > "$cli_path" <<'EOF'
+#!/bin/bash
+printf 'Pin command: cannot bootstrap namespace=Dbfs_Business1 root=system://test result=Odfs::-204 (0xffffff34) [Permanent]\n'
+printf 'Failed operation=3 path=%s recurse=0 status=-1\n' "${2:-}"
+exit 1
+EOF
+  chmod +x "$cli_path"
+
+  cat > "$evict_cmd" <<EOF
+#!/bin/bash
+printf '%s\n' "\$1" >> "$evict_log"
+printf 'evicted\n'
+EOF
+  chmod +x "$evict_cmd"
+
+  HOME="$tmp_home" \
+  CODEX_SNAPSHOT_DIR="$tmp_home/snap-link" \
+  ONEDRIVE_CLI_PATH="$cli_path" \
+  FILEPROVIDER_EVICT_CMD="$evict_cmd" \
+  ONEDRIVE_UNPIN_READY_ATTEMPTS=3 \
+  ONEDRIVE_UNPIN_READY_DELAY_SECONDS=0 \
+  bash "$SNAPSHOT_SCRIPT"
+
+  assert_file_exists "$archive_path"
+  assert_contains "$log_path" "OneDrive /getpin bootstrap failed for $archive_path"
+  assert_contains "$log_path" "vendor CLI cannot bootstrap namespace; falling back to FileProvider eviction."
+  assert_contains "$evict_log" "$archive_path"
+  assert_contains "$evict_log" "$old_archive_path"
+
+  cleanup_home "$tmp_home"
+}
+
 test_snapshot_archives_empty_source() {
   local tmp_home log_path archive_path
 
@@ -2444,6 +2496,7 @@ test_sync_safe_helper_uses_apfs_reflink_and_absent_private_stage
 test_sync_safe_helper_rejects_inherited_destination_acl
 test_sync_requires_nonempty_log_before_touching_mirror_state
 test_snapshot_waits_for_onedrive_readiness_before_unpin
+test_snapshot_falls_back_to_fileprovider_eviction_on_onedrive_bootstrap_error
 test_snapshot_archives_empty_source
 test_snapshot_can_rerun_same_day
 test_snapshot_default_paths_follow_runtime_computer_name

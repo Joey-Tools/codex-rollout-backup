@@ -254,6 +254,7 @@ fi
 
 if supports_onedrive_unpin; then
   unpin_onedrive_copy "$SNAP_FILE"
+  evict_hydrated_onedrive_snapshots "$SNAP_DIR" "$SNAP_FILE"
 else
   echo "Skipping OneDrive /unpin: snapshot root is not backed by a real OneDrive CloudStorage symlink or the vendor CLI is unavailable." >> "$LOG"
 fi

@@ -4,7 +4,7 @@
 每日快照直接归档 `~/.codex/sessions/` 和 `~/.codex/archived_sessions/` 两棵完整目录树：
 
 - 不筛选文件名、扩展名或内容。JSONL、已压缩的 `.zst`、隐藏文件、空文件和嵌套目录都会进入归档；未写完的 JSONL 尾部也原样保留。
-- OneDrive 上按日生成 `snapshots/codex-rollouts-YYYY-MM-DD.tar.{zst|gz}`，归档先写到本地 staging，再重试发布到 OneDrive，写完后尝试 `/unpin` evict。
+- OneDrive 上按日生成 `snapshots/codex-rollouts-YYYY-MM-DD.tar.{zst|gz}`，归档先写到本地 staging，再重试发布到 OneDrive，写完后尝试 `/unpin` 与 macOS FileProvider eviction（`NSFileManager.evictUbiquitousItemAtURL:`），并顺带补驱逐同目录下此前已上传但仍驻留本地的历史快照。
 - 原有 `~/.dotfiles/codex-backup/mirror` 和 repair/retry 状态保留；每日快照不再读取、更新、清理或修复它们。独立的旧 JSONL mirror 工具仍可手动使用。
 
 不再把 `sessions/` / `archived_sessions/` 逐文件发布到 OneDrive，避免额外占用一份本地云盘空间。
@@ -20,7 +20,7 @@
 - `codex_repair_rollout_reflinks.py`: macOS-only 的存量 reflink inventory、repair、retry 与 crash recovery 工具。操作流程见 [`docs/reflink-repair.md`](../docs/reflink-repair.md)。
 - `codex_reflink_darwin.py`: repair utility 和 mirror copy helper 共用的 macOS held-FD backend，封装 strict clone、compatibility-only ordinary copy、atomic publish/swap、mirror policy 保留与 recovery primitives；它不是独立的 operator entrypoint。
 - `codex_snapshot_lock.py`: 日快照的 macOS lock supervisor；安全打开并加固 state root 与固定 lock leaf，取得 nonblocking kernel lock 后通过继承的 fd 9 启动实际 snapshot，并在 locked path 再次复核。
-- `onedrive_unpin_common.sh`: OneDrive `/getpin` readiness 轮询与 `/unpin` evict helper。
+- `onedrive_unpin_common.sh`: OneDrive `/getpin` readiness 轮询、`/unpin` 与 macOS FileProvider eviction（`NSFileManager.evictUbiquitousItemAtURL:`）fallback 及历史快照补驱逐 helper。
 
 ## Usage
 
