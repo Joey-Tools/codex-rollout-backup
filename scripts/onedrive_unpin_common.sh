@@ -217,11 +217,13 @@ unpin_onedrive_copy() {
 evict_hydrated_onedrive_snapshots() {
   local snap_dir="$1"
   local exclude_path="${2:-}"
+  local resolved_snap_dir=""
   local resolved_exclude=""
   local candidate
   local resolved_candidate
 
   [ -d "$snap_dir" ] || return 0
+  resolved_snap_dir=$(cd "$snap_dir" && pwd -P) || return 0
   if [ -n "$exclude_path" ]; then
     resolved_exclude=$(resolve_existing_path "$exclude_path" 2>/dev/null || printf '%s\n' "$exclude_path")
   fi
@@ -234,5 +236,5 @@ evict_hydrated_onedrive_snapshots() {
     if ! path_is_dataless "$resolved_candidate"; then
       unpin_onedrive_copy "$resolved_candidate"
     fi
-  done < <(find "$snap_dir" -maxdepth 1 -type f \( -name 'codex-rollouts-*.tar.zst' -o -name 'codex-rollouts-*.tar.gz' \) -print0)
+  done < <(find "$resolved_snap_dir" -maxdepth 1 -type f \( -name 'codex-rollouts-*.tar.zst' -o -name 'codex-rollouts-*.tar.gz' \) -print0)
 }

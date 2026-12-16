@@ -1671,6 +1671,7 @@ test_snapshot_falls_back_to_fileprovider_eviction_on_onedrive_bootstrap_error() 
 
   mkdir -p "$(dirname "$src_file")" "$snap_dir" "$(dirname "$cli_path")"
   ln -s "$cloud_root" "$tmp_home/OneDrive"
+  ln -s "$snap_dir" "$tmp_home/snap-link"
   printf '{"step":1}\n' > "$src_file"
   printf 'older hydrated snapshot\n' > "$old_archive_path"
 
@@ -1690,6 +1691,7 @@ EOF
   chmod +x "$evict_cmd"
 
   HOME="$tmp_home" \
+  CODEX_SNAPSHOT_DIR="$tmp_home/snap-link" \
   ONEDRIVE_CLI_PATH="$cli_path" \
   FILEPROVIDER_EVICT_CMD="$evict_cmd" \
   ONEDRIVE_UNPIN_READY_ATTEMPTS=3 \
